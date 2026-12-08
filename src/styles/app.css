@@ -1379,3 +1379,113 @@ button,input,select{font-family:inherit;}
 .ipod-wheel .w-center:hover{background:var(--pale);}
 .mini-player.beside-ipod{right:237px;}
 @media (max-width:700px){.ipod{right:12px;bottom:100px;}.mini-player.beside-ipod{right:25px;bottom:455px;}}
+
+/* =============================================================
+   v0.4 — Tema geliştirmeleri (müşteri istekleri)
+   - Kenar panel rengi temaya göre değişir
+   - Özel tema paneli, klip / özel arka plan katmanı
+   - Tam ekran oynatıcı: sadece en yoğun 3 renk arasında geçiş + düzen düzeltmeleri
+   ============================================================= */
+@property --side-a { syntax: '<color>'; inherits: true; initial-value: #151219; }
+@property --side-b { syntax: '<color>'; inherits: true; initial-value: #0c0a0f; }
+@property --side-line { syntax: '<color>'; inherits: true; initial-value: rgba(255, 255, 255, 0.09); }
+@property --pal-a { syntax: '<color>'; inherits: true; initial-value: rgba(103, 67, 93, 0.7); }
+@property --pal-b { syntax: '<color>'; inherits: true; initial-value: rgba(60, 40, 80, 0.7); }
+@property --pal-c { syntax: '<color>'; inherits: true; initial-value: rgba(40, 30, 60, 0.6); }
+
+html {
+  transition: background-color 0.3s ease, color 0.3s ease, --side-a 1.6s ease, --side-b 1.6s ease,
+    --side-line 1.6s ease, --pal-a 2.8s ease, --pal-b 2.8s ease, --pal-c 2.8s ease;
+}
+
+/* Kenar panel: seçilen temanın rengine boyanır */
+.sidebar {
+  background: linear-gradient(180deg, var(--side-a) 0%, var(--side-b) 100%);
+  border-right: 1px solid var(--side-line);
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--side-line) transparent;
+}
+.sidebar .nav button.active,
+.sidebar .nav button:hover { background: var(--accent-bg); }
+.brand { border-bottom-color: var(--side-line); }
+.sidebar .theme-picker { border-color: var(--side-line); }
+
+/* Arka plan katmanı (özel tema / klip) */
+.backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.backdrop-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background-size: cover; background-position: center; background-repeat: no-repeat; }
+.backdrop-dim { position: absolute; inset: 0; background: #05040a; }
+.backdrop-pal,
+.immersive {
+  background:
+    radial-gradient(ellipse 75% 65% at 18% 12%, var(--pal-a) 0%, transparent 72%),
+    radial-gradient(ellipse 75% 65% at 88% 90%, var(--pal-b) 0%, transparent 72%),
+    radial-gradient(ellipse 70% 60% at 90% 8%, var(--pal-c) 0%, transparent 68%),
+    #0c0b10;
+}
+.immersive .backdrop { position: fixed; z-index: 0; }
+
+/* Özel tema ve klip panelleri */
+.theme-extra {
+  display: flex; flex-direction: column; gap: 12px;
+  margin: -6px 0 16px; padding: 12px;
+  border: 1px solid var(--side-line); border-radius: var(--r, 3px);
+  background: rgba(255, 255, 255, 0.03); font-size: 12px; color: var(--muted);
+}
+.theme-extra .te-title { font-family: var(--font-display); font-size: 14px; font-weight: 700; color: var(--pale); letter-spacing: 0.04em; }
+.theme-extra .te-hint { margin: 0; line-height: 1.5; font-size: 11.5px; }
+.theme-extra .te-group { display: flex; flex-direction: column; gap: 8px; }
+.theme-extra .te-label { color: var(--pale); font-weight: 600; letter-spacing: 0.03em; }
+.theme-extra .te-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.theme-extra .te-row .btn { flex: 1 1 auto; padding: 9px 10px; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.theme-extra .btn { width: 100%; padding: 9px 10px; font-size: 12px; }
+.theme-extra .te-row .btn { width: auto; }
+.theme-extra .te-current { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.theme-extra .te-current .btn { width: auto; padding: 6px 10px; }
+.theme-extra .te-select { width: 100%; padding: 9px 10px; background: rgba(0, 0, 0, 0.35); color: #f4eaf1; border: 1px solid var(--side-line); border-radius: var(--r, 3px); font-size: 12px; }
+.theme-extra .te-slider { display: flex; flex-direction: column; gap: 4px; }
+.theme-extra input[type='range'] { width: 100%; accent-color: var(--pink); }
+.te-presets, .te-colors { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.te-swatch { width: 34px; height: 34px; border-radius: 6px; border: 2px solid transparent; padding: 0; }
+.te-swatch.on, .te-dot.on { border-color: var(--pale); box-shadow: 0 0 0 2px var(--accent-dark); }
+.te-dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; padding: 0; }
+.te-picker { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 11.5px; }
+.te-picker input[type='color'] { width: 30px; height: 26px; padding: 0; border: 1px solid var(--side-line); border-radius: 4px; background: none; cursor: pointer; }
+.theme-extra .btn:focus-visible, .te-swatch:focus-visible, .te-dot:focus-visible { outline: 2px solid var(--pale); outline-offset: 2px; }
+
+/* Tam ekran oynatıcı: kaydırılabilir, kısa ekranlarda da tüm kontroller erişilebilir */
+.immersive {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-items: flex-start;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.immersive:before { display: none; }
+.immersive .player-content { margin: auto; padding: 76px 0 36px; }
+.immersive .player-back { position: fixed; top: calc(18px + env(safe-area-inset-top)); left: 22px; z-index: 3; }
+.immersive .big-cover { width: max(140px, min(300px, 65vw, 40vh)); margin-bottom: 24px; }
+.immersive .player-content h2,
+.immersive .player-content p { text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
+.immersive .player-content h2 { max-width: 100%; }
+.immersive .big-progress input { accent-color: var(--pink); }
+.immersive .player-extra { flex-wrap: wrap; }
+
+@media (min-width: 900px) and (min-height: 540px) {
+  .immersive .player-content {
+    display: grid; grid-template-columns: minmax(240px, 340px) minmax(320px, 440px);
+    column-gap: 56px; align-content: center; width: min(900px, 92%); text-align: left;
+  }
+  .immersive .big-cover { grid-row: 1 / span 6; width: 100%; max-width: 340px; margin: 0; }
+  .immersive .player-content h2 { margin-top: auto; }
+  .immersive .player-content p { margin-bottom: 18px; }
+  .immersive .big-controls, .immersive .player-extra { justify-content: flex-start; }
+}
+@media (max-height: 520px) {
+  .immersive .player-content { padding-top: 64px; }
+  .immersive .big-controls { margin: 12px 0; }
+}
+
+.immersive .backdrop-dim { opacity: 0.55 !important; }

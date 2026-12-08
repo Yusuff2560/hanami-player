@@ -16,6 +16,7 @@ import {
   type TrackRecord
 } from './library';
 import { normalizeTheme } from './engine/themes';
+import { isVideoFile, normName, useThemeStore } from './themeStore';
 
 export interface Track {
   id: number;
@@ -192,8 +193,21 @@ export const useStore = create<State>((set, get) => ({
       const state = get();
       const known = [...state.tracks];
       const fresh: Track[] = [];
-      for (const f of files) {
-        if (!f.type.startsWith('audio/') && !/\.(mp3|wav|flac|ogg|m4a|aac)$/i.test(f.name)) continue;
+
+      // Video dosyaları: aynı adlı bir şarkı varsa o şarkının klibi olur (otomatik eşleşme);
+      // eşleşen yoksa kendisi hem şarkı hem klip olarak eklenir.
+      const videoFiles = files.filter(isVideoFile);
+      const audioFiles = files.filter(f => !isVideoFile(f));
+      const pairedClips: File[] = [];
+      const standaloneVideos: File[] = [];
+      for (const v of videoFiles) {
+        const n = normName(v.name);
+        const hasSong = known.some(t => normName(t.name) === n) || audioFiles.some(a => normName(a.name) === n);
+        (hasSong ? pairedClips : standaloneVideos).push(v);
+      }
+
+      for (const f of [...audioFiles, ...standaloneVideos]) {
+        if (!f.type.startsWith('audio/') && !isVideoFile(f) && !/\.(mp3|wav|flac|ogg|m4a|aac)$/i.test(f.name)) continue;
         const name = f.name.replace(/\.[^.]+$/, '');
         if (known.some(t => t.name === name && t.size === f.size)) continue;
         const item: Track = {
@@ -214,6 +228,7 @@ export const useStore = create<State>((set, get) => ({
         };
         known.push(item);
         fresh.push(item);
+        if (isVideoFile(f)) void useThemeStore.getState().attachClip(item.id, f);
 
         void libPut(trackToRecord(item)).then(ok => {
           if (!ok) get().notify('Şarkı kalıcı olarak kaydedilemedi (depolama dolu olabilir). Bu oturumda çalmaya devam eder.');
@@ -242,8 +257,19 @@ export const useStore = create<State>((set, get) => ({
         queueName: s.queue.length ? s.queueName : 'Tüm müzikler'
       }));
 
+      let attached = 0;
+      for (const v of pairedClips) {
+        const n = normName(v.name);
+        const song = known.find(t => normName(t.name) === n);
+        if (song) {
+          void useThemeStore.getState().attachClip(song.id, v);
+          attached++;
+        }
+      }
+
       if (fresh.length) void requestPersistentStorage();
-      if (fresh.length === 0 && files.length) {
+      if (attached) get().notify(attached + ' klip şarkılarla otomatik eşleştirildi.');
+      else if (fresh.length === 0 && files.length) {
         get().notify('Desteklenen bir ses dosyası bulunamadı ya da dosyalar zaten kitaplıkta.');
       }
     })();
@@ -341,6 +367,7 @@ export const useStore = create<State>((set, get) => ({
       audio.load();
       setRhythm(null);
     }
+    useThemeStore.getState().removeClip(trackId);
     const tracks = s.tracks.filter(t => t.id !== trackId);
     const queue = s.queue.filter(t => t.id !== trackId);
     set({
@@ -385,6 +412,7 @@ export const useStore = create<State>((set, get) => ({
         get().tracks.forEach(t => {
           URL.revokeObjectURL(t.url);
           if (t.coverUrl) URL.revokeObjectURL(t.coverUrl);
+          useThemeStore.getState().removeClip(t.id);
         });
         writeStorage(STORAGE_ALBUMS, '[]');
         writeStorage(STORAGE_DEVICE_AUTO, '0'); // temizledikten sonra cihaz müzikleri kendiliğinden geri gelmesin

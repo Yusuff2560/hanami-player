@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { audio } from '../engine/audio';
 import { seekToPercent, useAudioProgress, useSwipeDown } from '../hooks';
 import { fmt, useStore } from '../store';
+import { isVideoFile, useThemeStore } from '../themeStore';
+import BackdropLayer from './BackdropLayer';
 import Icon from './Icon';
 import { RepeatButton, ShuffleButton } from './ModeButtons';
 import { Cover } from './Library';
@@ -33,25 +35,20 @@ export default function Immersive() {
     }
   }, [open]);
 
-  const style: CSSProperties & Record<string, string> = cover
-    ? {
-        '--player-art': `url("${cover}")`,
-        backgroundImage: `linear-gradient(#10101488, #101014cc), url("${cover}")`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center'
-      }
-    : {};
+  const theme = useStore(s => s.theme);
+  const hasClip = useThemeStore(s => (track ? !!s.clips[track.id] : false));
+  const clipInput = useRef<HTMLInputElement>(null);
 
   return (
     <section
       ref={rootRef}
       className={'immersive' + (open ? ' open' : '')}
-      style={style}
       role="dialog"
       aria-modal="true"
       aria-label="Oynatıcı"
       aria-hidden={!open}
     >
+      {open && theme !== 'snow' && <BackdropLayer />}
       <div className="immersive-grab" ref={grabRef}>
         <span className="sheet-grabber" aria-hidden="true" />
       </div>
@@ -98,6 +95,16 @@ export default function Immersive() {
           >
             <Icon name={track?.fav ? 'heartFill' : 'heart'} size={22} />
           </button>
+          {theme === 'klip' && track && (
+            <button
+              className={hasClip ? 'active' : ''}
+              aria-label={hasClip ? 'Klibi değiştir' : 'Bu şarkıya klip ekle'}
+              title={hasClip ? 'Klibi değiştir' : 'Bu şarkıya klip ekle'}
+              onClick={() => clipInput.current?.click()}
+            >
+              <Icon name="video" size={22} />
+            </button>
+          )}
           <button aria-label="5 saniye geri" onClick={() => (audio.currentTime = Math.max(0, audio.currentTime - 5))}>
             <Icon name="back5" size={24} />
           </button>
@@ -109,6 +116,19 @@ export default function Immersive() {
           </button>
         </div>
       </div>
+      <input
+        ref={clipInput}
+        type="file"
+        accept="video/*,.mp4,.m4v,.webm,.mov"
+        hidden
+        onChange={e => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f || !track) return;
+          if (!isVideoFile(f)) return useStore.getState().notify('Bu bir video dosyası değil.');
+          void useThemeStore.getState().attachClip(track.id, f);
+        }}
+      />
     </section>
   );
 }

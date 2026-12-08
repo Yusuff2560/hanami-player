@@ -118,6 +118,10 @@ export function createAmbient(ambientCanvas: HTMLCanvasElement, getThemeKey: () 
     const t = themes[themeKey] || themes.sakura;
     const mode = t.mode || 'sakura';
   
+    if (mode === 'none') {
+      return; // Özel / Klipli tema: parçacık yok
+    }
+
     if (mode === 'rain' || mode === 'storm') {
       // ── Layered clouds ──
       const cloudCount = mode === 'storm' ? 9 : 6;
@@ -220,13 +224,15 @@ export function createAmbient(ambientCanvas: HTMLCanvasElement, getThemeKey: () 
         const sizeBase = {
           leaves:   { w: 17 + Math.random() * 19, arh: 1.55 + Math.random() * 0.55 },
           rose:     { w: 20 + Math.random() * 19, arh: 1.18 + Math.random() * 0.48 },
-          nemophila:{ w: 15 + Math.random() * 15, arh: 0.95 + Math.random() * 0.48 },
+          nemophila:{ w: 20 + Math.random() * 17, arh: 0.95 + Math.random() * 0.48 },
           autumn:   { w: 19 + Math.random() * 19, arh: 1.35 + Math.random() * 0.60 },
           sakura:   { w: 15 + Math.random() * 15, arh: 1.05 + Math.random() * 0.65 }
         }[mode] || { w: 15 + Math.random() * 12, arh: 1.38 };
   
+        const variantCount = mode === 'rose' ? 4 : 5;
+        const variant = Math.floor(Math.random() * variantCount);
         const pw = sizeBase.w * (0.84 + Math.random() * 0.34);
-        const ph = pw * sizeBase.arh * (0.88 + Math.random() * 0.24);
+        const ph = pw * sizeBase.arh * (0.88 + Math.random() * 0.24) * ((STRETCH[mode] || [1])[variant] || 1);
   
         // Unique per-particle physics
         const mass = 0.5 + Math.random() * 0.8;
@@ -235,7 +241,8 @@ export function createAmbient(ambientCanvas: HTMLCanvasElement, getThemeKey: () 
   
         ambientParticles.push({
           type: mode,
-          shapeVariant: Math.floor(Math.random() * (mode === 'leaves' ? 5 : mode === 'autumn' ? 5 : mode === 'sakura' ? 5 : mode === 'rose' ? 4 : 5)),
+          shapeVariant: variant,
+          tint: Math.random(),
           x: Math.random() * (w + 120) - 60,
           y: Math.random() * (h + 120) - 60,
           z,
@@ -316,106 +323,175 @@ export function createAmbient(ambientCanvas: HTMLCanvasElement, getThemeKey: () 
   // ── Draw functions ────────────────────────────────────────────
   
   // Sample a 3D Bezier petal surface at (u,v) with curl deformation
-  function samplePetalSurface(u, v, hw, hh, curlAmt, type, shapeVariant = 0) {
-    // Species-specific silhouettes: the edge profile changes the actual outline,
-    // not merely the particle colour. u runs from stem/base to tip; v is the width.
-    const across = Math.abs(v);
-    const baseProfile = Math.sin(Math.PI * Math.pow(u, 0.82));
-    let widthProfile = baseProfile;
-    let edgeFactor = 1;
-    let asymmetry = 0;
-  
+  // ── Species silhouettes ───────────────────────────────────────
+  // Her tür (ve her varyant) kendi dış çizgisine sahip: sakura çentikli ve ince uçlu,
+  // gül yaprağı geniş ve yuvarlak dudaklı, yeşil yaprak tırtıklı ve damarlı,
+  // sonbahar akçaağaç/çınar gibi loblu, mavi tema ise çiçek + tropik yaprak karışımı.
+  const sinp = (u, p) => Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, u)))), p);
+  const tri = (u, c, wd, h) => Math.max(0, h * (1 - Math.abs(u - c) / wd));
+  const saw = x => x - Math.floor(x);
+  const smooth01 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+  // Varyant başına boy çarpanı (yaprakların oranları da birbirinden farklı olsun)
+  const STRETCH = {
+    sakura:    [1.0, 1.12, 0.94, 0.9, 1.06],
+    rose:      [1.0, 0.9, 1.28, 0.78],
+    leaves:    [1.3, 1.55, 0.95, 1.08, 0.8],
+    autumn:    [1.0, 0.95, 1.08, 1.0, 1.12],
+    nemophila: [1.0, 0.9, 1.05, 1.55, 1.25]
+  };
+
+  // Uçtaki çentik derinliği (0 = çentik yok)
+  function petalNotch(type, variant) {
+    if (type === 'sakura') return [0.11, 0.07, 0.14, 0.05, 0.09][variant % 5];
+    if (type === 'rose') return variant === 1 ? 0.03 : 0;
+    if (type === 'leaves') return variant === 4 ? 0.09 : 0;
+    return 0;
+  }
+
+  function petalProfile(type, variant, u, across) {
+    let w = sinp(u, 0.8);
+    let edge = 1;
+    let asym = 0;
+    let tipW = 0;
     if (type === 'sakura') {
-      // Soft, broad cherry-blossom petal with a tiny split at its rounded tip.
-      const round = Math.pow(Math.sin(Math.PI * u), 0.72);
-      widthProfile = round * (0.90 + 0.10 * Math.sin(u * Math.PI));
-      edgeFactor = 1 - 0.055 * Math.pow(across, 5) * Math.max(0, (u - 0.78) / 0.22);
-      asymmetry = 0.025 * Math.sin(u * 5.2 + shapeVariant) * u;
-    } else if (type === 'leaves') {
-      // Five distinct botanical leaf families: oval, heart, serrated, narrow and lobed.
-      const variants = [
-        Math.pow(Math.sin(Math.PI*u), 0.78) * (0.94 - 0.10*u),
-        Math.pow(Math.sin(Math.PI*u), 0.62) * (0.78 + 0.25*Math.sin(Math.PI*u)),
-        Math.pow(Math.sin(Math.PI*u), 0.88) * (0.90 + 0.08*Math.sin(u* Math.PI*2)),
-        Math.pow(Math.sin(Math.PI*u), 1.08) * (1.12 - 0.24*u),
-        Math.pow(Math.sin(Math.PI*u), 0.70) * (0.82 + 0.18*Math.cos(u*Math.PI*2))
-      ];
-      widthProfile = variants[shapeVariant % variants.length];
-      // Fine serration on the edge; strongest on the serrated and lobed variants.
-      const serration = shapeVariant === 2 ? 0.075 : shapeVariant === 4 ? 0.045 : 0.018;
-      edgeFactor = 1 + serration * Math.sin(u * 34 * Math.PI) * Math.pow(across, 2.2);
-      asymmetry = 0.045 * Math.sin(u * 6.5 + shapeVariant) * u;
-    } else if (type === 'autumn') {
-      // Maple leaf: five pointed lobes with deep concave notches between them.
-      const maple = Math.pow(Math.sin(Math.PI*u), 0.58) * (0.82 + 0.18*Math.sin(u*Math.PI*2));
-      widthProfile = maple;
-      const lobeWave = Math.cos(u * Math.PI * 5.0);
-      edgeFactor = 1 + 0.22 * lobeWave * Math.pow(across, 1.7);
-      asymmetry = 0.035 * Math.sin(u * 9 + shapeVariant) * u;
-    } else if (type === 'nemophila') {
-      // Broad, softly scalloped blue flower petal, unlike a pointed leaf.
-      widthProfile = Math.pow(Math.sin(Math.PI*u), 0.52) * (0.94 + 0.06*Math.sin(u*Math.PI));
-      edgeFactor = 1 + 0.105 * Math.sin(u * Math.PI * 7 + shapeVariant * 0.7) * Math.pow(across, 2.5);
-      asymmetry = 0.018 * Math.sin(u * 8 + shapeVariant);
+      // İnce, sivri tabanlı; en geniş yeri uca yakın; ucu çentikli.
+      const k = [1.6, 1.75, 1.5, 1.35, 1.62][variant % 5];
+      const pw = [0.55, 0.7, 0.5, 0.6, 0.58][variant % 5];
+      w = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, k))), pw);
+      tipW = [0.26, 0.2, 0.3, 0.3, 0.24][variant % 5] * smooth01(0.7, 1, u);
+      asym = (variant === 4 ? 0.12 : 0.02) * Math.sin(u * 3.1) * u;
+      edge = 1 - 0.04 * Math.pow(across, 4);
     } else if (type === 'rose') {
-      // Rose petal: narrow attachment, broad rounded blade and a visibly folded,
-      // irregular cup rim. Each petal gets a different rim rhythm and lean.
-      const cup = Math.pow(Math.sin(Math.PI * u), 0.48);
-      const shoulders = 0.72 + 0.34 * Math.sin(Math.PI * Math.pow(u, 0.72));
-      widthProfile = cup * shoulders;
-      const rim = Math.max(0, (u - 0.58) / 0.42);
-      const wave = Math.sin(u * (13 + (shapeVariant % 3) * 2) + shapeVariant * 1.7);
-      edgeFactor = 1 + (0.10 + 0.025 * (shapeVariant % 3)) * wave * Math.pow(across, 1.7) * (0.35 + rim);
-      asymmetry = (0.07 * Math.sin(u * 5.4 + shapeVariant * 1.3) + 0.025 * Math.sin(u * 13)) * u;
+      // Geniş, yuvarlak, dudağı kıvrık ve dalgalı yelpaze biçimli gül yaprağı.
+      const v = variant % 4;
+      const widen = [0.35 + 0.75 * u, 0.5 + 0.6 * u, 0.3 + 0.55 * u, 0.55 + 0.55 * u][v];
+      w = sinp(Math.pow(u, 0.9), [0.5, 0.42, 0.62, 0.38][v]) * widen;
+      const rim = Math.max(0, (u - 0.5) / 0.5);
+      edge = 1 + (0.10 + 0.03 * v) * Math.sin(u * (12 + v * 2) + v * 1.7) * Math.pow(across, 1.5) * (0.3 + rim);
+      asym = 0.05 * Math.sin(u * 5 + v * 1.3) * u;
+    } else if (type === 'leaves') {
+      const v = variant % 5;
+      if (v === 0) {
+        // Yumurta biçimli, tırtıklı kenarlı, uzun sivri uçlu yaprak
+        w = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.82)), 0.8) * (1 - 0.38 * smooth01(0.78, 1, u));
+        edge = 1 + 0.085 * saw(u * 17) * Math.pow(across, 1.4);
+      } else if (v === 1) {
+        // Söğüt gibi dar, düz kenarlı
+        w = sinp(u, 1.05) * 0.55 * (1.1 - 0.2 * u);
+        edge = 1;
+      } else if (v === 2) {
+        // Kalp biçimli geniş yaprak
+        w = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, 0.66))), 0.72) * (0.92 + 0.14 * Math.sin(Math.PI * u));
+        edge = 1 - 0.1 * Math.exp(-u * 18) * (1 - across);
+      } else if (v === 3) {
+        // Meşe gibi yuvarlak loblu
+        w = sinp(u, 0.8) * (0.6 + 0.4 * Math.pow(Math.abs(Math.sin(u * Math.PI * 3.5 + 0.6)), 0.7));
+        edge = 1;
+      } else {
+        // Ginkgo gibi yelpaze biçimli, ortası yarık
+        w = sinp(Math.pow(u, 0.9), 0.45) * (0.25 + 0.85 * u);
+        tipW = 0.5 * smooth01(0.75, 1, u);
+        edge = 1 + 0.03 * Math.sin(u * 20) * across;
+      }
+      asym = 0.04 * Math.sin(u * 6 + v) * u;
+    } else if (type === 'autumn') {
+      const v = variant % 5;
+      if (v === 0) {
+        // Akçaağaç: derin çentikli, sivri uçlu beş lob
+        w = Math.max(tri(u, 0.3, 0.2, 0.62), tri(u, 0.6, 0.25, 1.0), tri(u, 0.88, 0.16, 0.5)) + 0.1 * sinp(u, 1);
+        edge = 1 + 0.06 * Math.sin(u * 40) * across;
+      } else if (v === 1) {
+        // Çınar: geniş, üç loblu
+        w = tri(u, 0.42, 0.3, 1.0) + tri(u, 0.8, 0.18, 0.5) + 0.12 * sinp(u, 1);
+        edge = 1 + 0.05 * Math.sin(u * 30) * across;
+      } else if (v === 2) {
+        // Meşe: yuvarlak loblar
+        w = sinp(u, 0.75) * (0.55 + 0.45 * Math.pow(Math.abs(Math.sin(u * Math.PI * 3.2 + 0.4)), 0.65));
+      } else if (v === 3) {
+        // Kızılağaç: oval, tırtıklı, kuru ve kıvrık
+        w = sinp(u, 0.72) * (0.95 - 0.18 * u);
+        edge = 1 + 0.1 * saw(u * 14) * Math.pow(across, 1.3);
+      } else {
+        // Huş: üçgenimsi
+        w = Math.pow(Math.max(0, 1 - u), 0.85) * Math.min(1, 0.3 + u * 5) * 0.95;
+        edge = 1 + 0.06 * saw(u * 12) * across;
+      }
+      asym = 0.035 * Math.sin(u * 9 + v) * u;
+    } else if (type === 'nemophila') {
+      const v = variant % 5;
+      if (v === 0) {
+        // Nemophila: yuvarlak, hafif dalgalı mavi taç yaprağı
+        w = sinp(u, 0.52) * (0.94 + 0.06 * Math.sin(u * Math.PI));
+        edge = 1 + 0.1 * Math.sin(u * Math.PI * 7) * Math.pow(across, 2.5);
+      } else if (v === 1) {
+        // Ebegümeci: çok geniş, kıvrık kenarlı
+        w = sinp(Math.pow(u, 0.85), 0.38) * (0.6 + 0.5 * u);
+        edge = 1 + 0.13 * Math.sin(u * 11 + 1.2) * Math.pow(across, 1.6) * (0.4 + u);
+      } else if (v === 2) {
+        // Monstera: kalp biçimli, derin yarıklı
+        w = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, 0.7))), 0.65) * (0.38 + 0.62 * Math.pow(Math.abs(Math.cos(u * Math.PI * 4.5)), 0.55));
+        edge = 1;
+      } else if (v === 3) {
+        // Palmiye / eğrelti: uzun, dar, sık dişli
+        w = sinp(u, 0.9) * 0.5 * (0.45 + 0.55 * saw(u * 13));
+        edge = 1;
+      } else {
+        // Dar uzun mavi yaprak
+        w = sinp(u, 0.95) * 0.62;
+        edge = 1 + 0.02 * Math.sin(u * 18) * across;
+      }
+      asym = 0.02 * Math.sin(u * 8 + v);
     }
-  
-    const lx = (v * hw * widthProfile * edgeFactor) + asymmetry * hw;
+    return { w: w + tipW, edge, asym };
+  }
+
+  function samplePetalSurface(u, v, hw, hh, curlAmt, type, shapeVariant = 0) {
+    const across = Math.abs(v);
+    const prof = petalProfile(type, shapeVariant, u, across);
+    const lx = (v * hw * prof.w * prof.edge) + prof.asym * hw;
     const ly = (u - 0.5) * hh * 2;
+    const curl = type === 'rose' ? curlAmt * 1.5 : curlAmt;
     const curvatureZ = 0.18 * hw * Math.sin(u * Math.PI) * (1 - across * 0.6);
-    const tipCurl = curlAmt * hw * Math.pow(u, 2.5) * Math.cos(v * Math.PI * 0.5);
-    const edgeCurl = curlAmt * hw * 0.35 * across * Math.pow(u, 1.2);
+    const tipCurl = curl * hw * Math.pow(u, 2.5) * Math.cos(v * Math.PI * 0.5);
+    const edgeCurl = curl * hw * 0.35 * across * Math.pow(u, 1.2);
     return { x: lx, y: ly, z: curvatureZ + tipCurl + edgeCurl };
   }
-  
+
   // Project petal mesh onto canvas
   function drawPetalMesh(ctx, p, camZ, colorFn) {
-    // Render each petal/leaf as ONE continuous silhouette. The previous tiled
-    // quad grid exposed internal cell borders, making the surface look sliced.
+    // Her yaprak/taç yaprağı tek parça bir siluet olarak çizilir (iç dikişler görünmez).
     const hw = p.w * 0.5, hh = p.h * 0.5;
     const curlAmt = p.curlAmp * (1 + 0.5 * Math.sin(p.curlPhase));
     const steps = 28;
     const outline = [];
-  
-    // Right edge: base -> tip
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps;
-      const pt = samplePetalSurface(u, 1, hw, hh, curlAmt, p.type, p.shapeVariant);
+    const project = (u, v) => {
+      const pt = samplePetalSurface(u, v, hw, hh, curlAmt, p.type, p.shapeVariant);
       const r = rotateXY(pt.x, pt.y, pt.z, p.rotX, p.rotY, p.rotZ);
       const q = perspProject(r.x, r.y, r.z, camZ - p.z);
-      outline.push({ x: q.sx + p.screenX, y: q.sy + p.screenY, z: r.z });
-    }
-    // Left edge: tip -> base
-    for (let i = steps; i >= 0; i--) {
-      const u = i / steps;
-      const pt = samplePetalSurface(u, -1, hw, hh, curlAmt, p.type, p.shapeVariant);
-      const r = rotateXY(pt.x, pt.y, pt.z, p.rotX, p.rotY, p.rotZ);
-      const q = perspProject(r.x, r.y, r.z, camZ - p.z);
-      outline.push({ x: q.sx + p.screenX, y: q.sy + p.screenY, z: r.z });
-    }
-  
+      return { x: q.sx + p.screenX, y: q.sy + p.screenY, z: r.z };
+    };
+
+    // Sağ kenar: taban -> uç
+    for (let i = 0; i <= steps; i++) outline.push(project(i / steps, 1));
+    // Uçtaki çentik (sakura, ginkgo...): kenarlar arasında içeri çöken bir nokta
+    const notch = petalNotch(p.type, p.shapeVariant);
+    if (notch > 0) outline.push(project(1 - notch, 0));
+    // Sol kenar: uç -> taban
+    for (let i = steps; i >= 0; i--) outline.push(project(i / steps, -1));
+
     const depthScale = Math.max(0.35, Math.min(2.2, FOV / (CAM_Z - p.z)));
     const frontFacing = Math.cos(p.rotX) * Math.cos(p.rotY) >= 0;
-    const base = colorFn(0.12, 0.4, 1, { z: frontFacing ? 0.8 : -0.5 });
-    const middle = colorFn(0.58, 0.15, 1, { z: frontFacing ? 0.8 : -0.5 });
-    const edge = colorFn(1, 0.85, 1, { z: frontFacing ? 0.8 : -0.5 });
-  
+    const nrm = { z: frontFacing ? 0.8 : -0.5 };
+    const base = colorFn(0.12, 0.4, 1, nrm, p);
+    const middle = colorFn(0.58, 0.15, 1, nrm, p);
+    const edge = colorFn(1, 0.85, 1, nrm, p);
+
     ctx.save();
     ctx.globalAlpha = p.opacity;
     ctx.beginPath();
     outline.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y));
     ctx.closePath();
-  
-    // Clip all shading to the same uninterrupted shape: no internal polygon seams.
     ctx.clip();
     const minX = Math.min(...outline.map(pt => pt.x));
     const maxX = Math.max(...outline.map(pt => pt.x));
@@ -427,43 +503,61 @@ export function createAmbient(ambientCanvas: HTMLCanvasElement, getThemeKey: () 
     grad.addColorStop(1, base);
     ctx.fillStyle = grad;
     ctx.fillRect(minX - 2, minY - 2, maxX - minX + 4, maxY - minY + 4);
-  
-    // Soft central highlight gives a curved, dimensional surface without dividing it.
+
     const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
-    const sheen = ctx.createRadialGradient(cx - depthScale * 3, cy - depthScale * 5, 1, cx, cy, Math.max(8, (maxX-minX)*0.75));
+    const sheen = ctx.createRadialGradient(cx - depthScale * 3, cy - depthScale * 5, 1, cx, cy, Math.max(8, (maxX - minX) * 0.75));
     sheen.addColorStop(0, 'rgba(255,255,255,0.24)');
     sheen.addColorStop(0.55, 'rgba(255,255,255,0.06)');
     sheen.addColorStop(1, 'rgba(0,0,0,0.16)');
     ctx.fillStyle = sheen;
     ctx.fillRect(minX - 2, minY - 2, maxX - minX + 4, maxY - minY + 4);
-  
-    // Minimal botanical detail: one faint midrib and two short side veins.
-    // Kept very subtle so the particles remain clean rather than striped.
-    if (p.type === 'leaves' || p.type === 'autumn') {
-      ctx.globalAlpha = p.opacity * 0.22;
-      ctx.strokeStyle = 'rgba(245,255,239,0.78)';
-      ctx.lineWidth = Math.max(0.45, depthScale * 0.42);
+    ctx.restore();
+
+    // Damarlar: yeşil yaprak, sonbahar yaprakları ve mavi temadaki yapraklar (monstera/palmiye) için
+    const v = p.shapeVariant;
+    const isLeaf = p.type === 'leaves' || p.type === 'autumn' || (p.type === 'nemophila' && v >= 2);
+    if (isLeaf && depthScale > 0.5) {
+      const sideVeins = p.type === 'leaves' ? 6 : p.type === 'autumn' ? 4 : 5;
+      const spread = p.type === 'autumn' ? 0.7 : 0.82;
+      ctx.save();
+      ctx.globalAlpha = p.opacity * (p.type === 'leaves' ? 0.5 : 0.38);
+      ctx.strokeStyle = p.type === 'leaves' ? 'rgba(214,248,190,0.9)' : p.type === 'autumn' ? 'rgba(255,226,160,0.8)' : 'rgba(205,228,255,0.85)';
+      ctx.lineWidth = Math.max(0.5, depthScale * 0.55);
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(cx, minY + (maxY-minY)*0.88);
-      ctx.quadraticCurveTo(cx + (p.type === 'leaves' ? 1 : -1) * (maxX-minX)*0.08, cy, cx, minY + (maxY-minY)*0.12);
-      ctx.moveTo(cx, cy + (maxY-minY)*0.08);
-      ctx.quadraticCurveTo(cx-(maxX-minX)*0.16, cy-(maxY-minY)*0.04, minX+(maxX-minX)*0.22, cy-(maxY-minY)*0.24);
-      ctx.moveTo(cx, cy - (maxY-minY)*0.06);
-      ctx.quadraticCurveTo(cx+(maxX-minX)*0.15, cy-(maxY-minY)*0.16, maxX-(maxX-minX)*0.22, cy-(maxY-minY)*0.28);
+      const first = project(0.02, 0);
+      ctx.moveTo(first.x, first.y);
+      for (let i = 1; i <= 8; i++) {
+        const pt = project(0.02 + (0.9 * i) / 8, 0);
+        ctx.lineTo(pt.x, pt.y);
+      }
+      for (let i = 1; i <= sideVeins; i++) {
+        const u0 = 0.12 + (0.62 * i) / sideVeins;
+        const origin = project(u0, 0);
+        [-1, 1].forEach(side => {
+          const mid = project(Math.min(0.97, u0 + 0.08), side * spread * 0.55);
+          const tip = project(Math.min(0.97, u0 + 0.16), side * spread);
+          ctx.moveTo(origin.x, origin.y);
+          ctx.quadraticCurveTo(mid.x, mid.y, tip.x, tip.y);
+        });
+      }
       ctx.stroke();
-    } else if (p.type === 'rose' || p.type === 'sakura' || p.type === 'nemophila') {
-      ctx.globalAlpha = p.opacity * 0.13;
+      ctx.restore();
+    } else if (depthScale > 0.5) {
+      // Taç yapraklarında tek, silik bir orta çizgi
+      ctx.save();
+      ctx.globalAlpha = p.opacity * 0.14;
       ctx.strokeStyle = 'rgba(255,255,255,0.9)';
       ctx.lineWidth = Math.max(0.4, depthScale * 0.35);
       ctx.beginPath();
-      ctx.moveTo(cx, maxY - (maxY-minY)*0.12);
-      ctx.quadraticCurveTo(cx-(maxX-minX)*0.08, cy, cx+(maxX-minX)*0.02, minY+(maxY-minY)*0.16);
+      const a = project(0.08, 0), b = project(0.9, 0), m = project(0.5, 0.06);
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(m.x, m.y, b.x, b.y);
       ctx.stroke();
+      ctx.restore();
     }
-    ctx.restore();
-  
-    // A soft outer contour only; never draw internal mesh lines.
+
+    // İnce dış kontur
     ctx.save();
     ctx.globalAlpha = p.opacity * 0.18;
     ctx.strokeStyle = 'rgba(255,255,255,0.65)';
@@ -474,61 +568,61 @@ export function createAmbient(ambientCanvas: HTMLCanvasElement, getThemeKey: () 
     ctx.stroke();
     ctx.restore();
   }
-  
-  // ── Sakura petal color function ──
-  function sakuraColor(u, v, bright, norm) {
-    const r = Math.round(Math.min(255, (184 + 71 * u) * bright));
-    const g = Math.round(Math.min(255, (68 + 130 * u) * bright));
-    const b = Math.round(Math.min(255, (120 + 135 * u) * bright));
-    return `rgb(${r},${g},${b})`;
+
+  const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const rgbs = (c, bright) => `rgb(${Math.min(255, Math.round(c[0] * bright))},${Math.min(255, Math.round(c[1] * bright))},${Math.min(255, Math.round(c[2] * bright))})`;
+
+  // ── Sakura: soluk pembe taban -> neredeyse beyaz uç; her yaprağın tonu biraz farklı ──
+  function sakuraColor(u, v, bright, norm, p) {
+    const t = p ? p.tint : 0.5;
+    const baseC = mixc([232, 128, 172], [242, 160, 196], t);
+    const tipC = mixc([255, 226, 238], [255, 240, 246], t);
+    return rgbs(mixc(baseC, tipC, u), bright);
   }
-  
-  // ── Rose petal color function ──
-  function roseColor(u, v, bright, norm) {
+
+  // ── Gül: derin kadife kırmızı; iç yüz daha koyu, dudak daha açık ──
+  function roseColor(u, v, bright, norm, p) {
+    const t = p ? p.tint : 0.5;
     const inside = norm.z > 0;
-    const rb = inside ? [74, 12, 18] : [130, 22, 38];
-    const rt = inside ? [224, 58, 85] : [247, 116, 136];
-    const r = Math.round((rb[0] + (rt[0] - rb[0]) * u) * bright);
-    const g = Math.round((rb[1] + (rt[1] - rb[1]) * u) * bright);
-    const b = Math.round((rb[2] + (rt[2] - rb[2]) * u) * bright);
-    return `rgb(${Math.min(255,r)},${Math.min(255,g)},${Math.min(255,b)})`;
+    const lo = inside ? mixc([70, 8, 18], [96, 10, 24], t) : mixc([118, 18, 32], [146, 22, 40], t);
+    const hi = inside ? mixc([206, 30, 58], [226, 44, 70], t) : mixc([236, 78, 100], [250, 104, 124], t);
+    return rgbs(mixc(lo, hi, u), bright);
   }
-  
-  // ── Nemophila petal color function ──
-  function nemophilaColor(u, v, bright, norm) {
-    const r = Math.round(Math.min(255, (255 - 213 * u) * bright));
-    const g = Math.round(Math.min(255, (247 - 105 * u) * bright));
-    const b = Math.round(Math.min(255, (255 - 25 * u) * bright));
-    return `rgb(${r},${g},${b})`;
-  }
-  
-  // ── Green leaf color function ──
-  function leafColor(u, v, bright, norm) {
-    const dorsal = norm.z > 0;
-    if (dorsal) {
-      const r = Math.round(Math.min(255, (28 + 80 * v) * bright));
-      const g = Math.round(Math.min(255, (88 + 130 * u) * bright));
-      const b = Math.round(Math.min(255, (49 + 80 * v * u) * bright));
-      return `rgb(${r},${g},${b})`;
-    } else {
-      const r = Math.round(Math.min(255, (54 + 66 * v) * bright));
-      const g = Math.round(Math.min(255, (108 + 110 * u) * bright));
-      const b = Math.round(Math.min(255, (72 + 62 * v * u) * bright));
-      return `rgb(${r},${g},${b})`;
+
+  // ── Mavi tema: çiçekler açık maviden beyaza, yapraklar lacivertten maviye ──
+  function nemophilaColor(u, v, bright, norm, p) {
+    const t = p ? p.tint : 0.5;
+    const variant = p ? p.shapeVariant : 0;
+    if (variant >= 2) {
+      const lo = mixc([14, 36, 84], [22, 54, 110], t);
+      const hi = mixc([70, 124, 204], [104, 156, 230], t);
+      return rgbs(mixc(lo, hi, u), bright);
     }
+    const lo = mixc([236, 244, 255], [250, 252, 255], t);
+    const hi = mixc([70, 128, 226], [104, 160, 242], t);
+    return rgbs(mixc(lo, hi, u), bright);
   }
-  
-  // ── Autumn leaf color function ──
-  function autumnColor(u, v, bright, norm) {
+
+  // ── Yeşil yaprak: canlı taze yeşil, kenarda sarıya yakın ──
+  function leafColor(u, v, bright, norm, p) {
+    const t = p ? p.tint : 0.5;
     const dorsal = norm.z > 0;
-    const baseR = dorsal ? 130 : 102;
-    const baseG = dorsal ? 72 : 55;
-    const r = Math.round(Math.min(255, (baseR + 120 * u) * bright));
-    const g = Math.round(Math.min(255, (baseG + 112 * u) * bright));
-    const b = Math.round(Math.min(255, (14 + 22 * u) * bright));
-    return `rgb(${r},${g},${b})`;
+    const lo = dorsal ? mixc([30, 98, 36], [44, 116, 40], t) : mixc([54, 126, 56], [70, 144, 60], t);
+    const hi = dorsal ? mixc([104, 184, 52], [150, 210, 60], t) : mixc([128, 200, 84], [168, 222, 96], t);
+    return rgbs(mixc(lo, hi, u), bright);
   }
-  
+
+  // ── Sonbahar: sarı -> turuncu -> kızıl kahve; her yaprak farklı ──
+  function autumnColor(u, v, bright, norm, p) {
+    const t = p ? p.tint : 0.5;
+    const dorsal = norm.z > 0;
+    const tone = t < 0.34 ? mixc([238, 190, 52], [232, 150, 40], t / 0.34)
+      : t < 0.7 ? mixc([232, 150, 40], [208, 98, 32], (t - 0.34) / 0.36)
+      : mixc([208, 98, 32], [150, 62, 30], (t - 0.7) / 0.3);
+    const lo = mixc(tone, [60, 30, 12], dorsal ? 0.45 : 0.6);
+    return rgbs(mixc(lo, tone, 0.35 + 0.65 * u), bright);
+  }
+
   // ── Dispatch draw by mode ──
   const colorFnMap = {
     sakura: sakuraColor,
@@ -537,7 +631,7 @@ export function createAmbient(ambientCanvas: HTMLCanvasElement, getThemeKey: () 
     leaves: leafColor,
     autumn: autumnColor
   };
-  
+
   // Sakura cleft notch silhouette drawn over mesh as outline
   function drawSakuraCleft(ctx, p, camZ) {
     const hw = p.w * 0.5, hh = p.h * 0.5;
@@ -906,6 +1000,8 @@ export function createAmbient(ambientCanvas: HTMLCanvasElement, getThemeKey: () 
         drawSnowflake(ambientCtx, p, depthScale);
       });
   
+    } else if (mode === 'none') {
+      // Parçacık yok
     } else {
       // ── 3D Organic Petals & Leaves ──
       updateWind(dt);

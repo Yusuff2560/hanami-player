@@ -100,6 +100,26 @@ export const themes: Record<string, Theme> = {
     accentBg: 'rgba(108, 139, 210, 0.14)',
     bgGradient: 'radial-gradient(ellipse at 60% 0%, rgba(18, 28, 54, 0.55), transparent 55%), #080a12'
   },
+  klip: {
+    name: 'Klipli',
+    mode: 'none',
+    pink: '#b69cff',
+    pale: '#e6dcff',
+    accentDark: '#45338a',
+    glow: 'rgba(182, 156, 255, 0.45)',
+    accentBg: 'rgba(182, 156, 255, 0.12)',
+    bgGradient: 'radial-gradient(ellipse at 70% 0%, rgba(40, 30, 70, 0.45), transparent 50%), #0d0c14'
+  },
+  custom: {
+    name: 'Özel',
+    mode: 'none',
+    pink: '#5aa2f2',
+    pale: '#d5e8fe',
+    accentDark: '#205697',
+    glow: 'rgba(90, 162, 242, 0.45)',
+    accentBg: 'rgba(90, 162, 242, 0.12)',
+    bgGradient: 'radial-gradient(ellipse at 70% 0%, rgba(20, 36, 56, 0.4), transparent 50%), #0f1217'
+  },
   yellow: {
     name: 'Golden Leaves',
     mode: 'autumn',
@@ -120,7 +140,9 @@ export const themeOptions: { value: string; label: string }[] = [
   { value: 'rain', label: '🌧️ Rainy Weather' },
   { value: 'snow', label: '❄️ Winter Snow' },
   { value: 'storm', label: '⚡ Midnight Storm' },
-  { value: 'yellow', label: '🍂 Golden Leaves' }
+  { value: 'yellow', label: '🍂 Golden Leaves' },
+  { value: 'klip', label: '🎬 Klipli' },
+  { value: 'custom', label: '✨ Özel (kendi temanı yap)' }
 ];
 
 export function normalizeTheme(key: string): string {
@@ -140,6 +162,8 @@ export const brandIcons: Record<string, string> = {
   green: `<svg class="brand-flower" viewBox="0 0 100 100" width="34" height="34" aria-label="Green leaf"><path d="M17 79C13 42 39 13 83 15C85 56 59 85 17 79Z" fill="#48a96b" stroke="#a6e3b7" stroke-width="3"/><path d="M18 80C37 59 54 42 81 17M39 59L34 36M54 45L73 48" fill="none" stroke="#d5f4dc" stroke-width="3" stroke-linecap="round"/></svg>`,
   rain: `<svg class="brand-flower" viewBox="0 0 100 100" width="34" height="34" aria-label="Rain cloud"><path d="M23 63C8 62 8 40 25 36C27 17 56 13 67 32C87 29 96 54 79 63Z" fill="#263e60" stroke="#9bb8d8" stroke-width="4"/><path d="M30 72L24 86M50 72L44 86M70 72L64 86" stroke="#73b9ed" stroke-width="5" stroke-linecap="round"/></svg>`,
   storm: `<svg class="brand-flower" viewBox="0 0 100 100" width="34" height="34" aria-label="Lightning"><path d="M55 7L20 55H44L35 94L82 39H56Z" fill="#f4d45c" stroke="#fff0a4" stroke-width="4" stroke-linejoin="round"/></svg>`,
+  klip: `<svg class="brand-flower" viewBox="0 0 100 100" width="34" height="34" aria-label="Klip"><rect x="12" y="22" width="76" height="56" rx="10" fill="#2a2147" stroke="#b69cff" stroke-width="4"/><path d="M43 38L66 50L43 62Z" fill="#e6dcff"/></svg>`,
+  custom: `<svg class="brand-flower" viewBox="0 0 100 100" width="34" height="34" aria-label="Özel tema"><path d="M50 8L58 38L88 46L58 56L50 90L42 56L12 46L42 38Z" fill="#7fb2ff" stroke="#d9e8ff" stroke-width="3" stroke-linejoin="round"/><circle cx="78" cy="22" r="6" fill="#ffd68a"/><circle cx="22" cy="76" r="4" fill="#ff9ec4"/></svg>`,
   yellow: `<svg class="brand-flower" viewBox="0 0 100 100" width="34" height="34" aria-label="Dry autumn leaf"><path d="M18 78C13 56 18 27 48 12C63 31 82 31 87 34C81 65 58 84 18 78Z" fill="#b9822e" stroke="#e8c77b" stroke-width="3"/><path d="M17 82C39 61 58 42 82 33M42 59L34 35M57 47L72 53M30 70L25 53" fill="none" stroke="#f3d99b" stroke-width="3" stroke-linecap="round"/></svg>`
 };
 

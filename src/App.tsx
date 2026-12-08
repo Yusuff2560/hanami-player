@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import AlbumModal from './components/AlbumModal';
+import BackdropLayer from './components/BackdropLayer';
+import PaletteDriver from './components/PaletteDriver';
 import ConfirmDialog from './components/ConfirmDialog';
 import Immersive from './components/Immersive';
 import Ipod from './components/Ipod';
@@ -16,9 +18,11 @@ import { audio, setJpGain, setReduceFlash } from './engine/audio';
 import { initAndroid } from './engine/android';
 import { initMediaSession } from './engine/mediaSession';
 import { initShortcuts } from './engine/shortcuts';
+import { sidebarColors } from './engine/palette';
 import { themes } from './engine/themes';
 import { useMediaQuery } from './hooks';
 import { useStore } from './store';
+import { useThemeStore } from './themeStore';
 
 function applyThemeVars(themeKey: string) {
   const t = themes[themeKey] ?? themes.sakura;
@@ -29,6 +33,13 @@ function applyThemeVars(themeKey: string) {
   root.setProperty('--accent-dark', t.accentDark);
   root.setProperty('--glow', t.glow);
   root.setProperty('--accent-bg', t.accentBg);
+  // Kenar panel rengi seçilen temaya göre değişir (Klipli temada klibin renklerini PaletteDriver yönetir)
+  if (themeKey !== 'klip') {
+    const side = sidebarColors(t.pink);
+    root.setProperty('--side-a', side.a);
+    root.setProperty('--side-b', side.b);
+    root.setProperty('--side-line', side.line);
+  }
 
   // Durum çubuğu / başlık rengi (mobil tarayıcı, Capacitor)
   const light = themeKey === 'snow';
@@ -105,10 +116,23 @@ export default function App() {
     };
   }, []);
 
+  const custom = useThemeStore(s => s.custom);
+
+  // Kayıtlı özel arka planı (resim/video) yükle
+  useEffect(() => {
+    void useThemeStore.getState().loadCustomAssets();
+  }, []);
+
+  // Özel temada ana renk değişince renk değişkenlerini yenile (parçacıklar sıfırlanmaz)
   useEffect(() => {
     applyThemeVars(theme);
+  }, [theme, custom.accent]);
+
+  // Tema ya da özel animasyon değişince parçacıkları yeniden kur
+  const animKey = theme === 'custom' ? custom.anim : '';
+  useEffect(() => {
     ambientRef.current?.init(theme);
-  }, [theme]);
+  }, [theme, animKey]);
 
   // Hareketi azalt: parçacıklar yavaşlar; ışık azaltma açıksa şimşek de kapanır.
   useEffect(() => {
@@ -136,6 +160,7 @@ export default function App() {
       <div className={'app' + (sidebarHidden ? ' sidebar-hidden' : '')} id="mainApp" data-theme={theme} style={{ background: t.bgGradient }}>
         <Sidebar onPickFiles={pickFiles} onPickFolder={pickFolder} />
         <main className="main">
+          <BackdropLayer />
           <canvas id="ambientCanvas" ref={canvasRef} aria-hidden="true" style={{ display: immersiveOpen ? 'none' : 'block' }} />
           <JpWord theme={theme} />
           <Library onPickFiles={pickFiles} />
@@ -144,6 +169,7 @@ export default function App() {
         <TabBar />
       </div>
 
+      <PaletteDriver />
       <MiniPlayer besideIpod={ipodVisible} />
       <Ipod />
       <Immersive />
@@ -155,7 +181,7 @@ export default function App() {
       <input
         ref={fileInput}
         type="file"
-        accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac"
+        accept="audio/*,video/*,.mp3,.wav,.flac,.ogg,.m4a,.aac,.mp4,.m4v,.webm,.mov"
         multiple
         hidden
         aria-hidden="true"
@@ -168,7 +194,7 @@ export default function App() {
       <input
         ref={folderInput}
         type="file"
-        accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac"
+        accept="audio/*,video/*,.mp3,.wav,.flac,.ogg,.m4a,.aac,.mp4,.m4v,.webm,.mov"
         multiple
         hidden
         aria-hidden="true"

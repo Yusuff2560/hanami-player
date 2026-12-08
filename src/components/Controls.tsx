@@ -6,6 +6,7 @@ import { isAndroidApp } from '../engine/deviceMusic';
 import { storageEstimate } from '../library';
 import { useStore } from '../store';
 import Icon from './Icon';
+import ThemeExtras from './ThemeExtras';
 
 const mb = (n: number) => (n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1048576)) + ' MB');
 
@@ -40,16 +41,19 @@ export function ThemePicker() {
   const setTheme = useStore.getState().setTheme;
   const t = themes[theme] ?? themes.sakura;
   return (
-    <div className="theme-picker">
-      <span className="theme-dot" style={{ background: t.pink, boxShadow: `0 0 8px ${t.glow}` }} aria-hidden="true" />
-      <select className="theme-dropdown" aria-label="Renk teması" value={theme} onChange={e => setTheme(e.target.value)}>
-        {themeOptions.map(o => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </div>
+    <>
+      <div className="theme-picker">
+        <span className="theme-dot" style={{ background: t.pink, boxShadow: `0 0 8px ${t.glow}` }} aria-hidden="true" />
+        <select className="theme-dropdown" aria-label="Renk teması" value={theme} onChange={e => setTheme(e.target.value)}>
+          {themeOptions.map(o => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <ThemeExtras />
+    </>
   );
 }
 

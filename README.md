@@ -15,7 +15,12 @@ Dosyaların cihazından hiçbir yere yüklenmez; her şey tarayıcıda, masaüst
 - Şarkı, klasör (masaüstü) ve video ekleme; albümler, favoriler, son çalınanlar
 - Ritimle titreyen kelime: [Beat This!](https://github.com/CPJKU/beat_this) yapay zeka modeli (small, ~2 milyon parametre) şarkının vuruşlarını bulur, yazı tam o anlarda sarsılır
 - **Kalıcı kitaplık:** eklediğin şarkılar, favoriler, albümler ve son çalınanlar uygulamayı kapatıp açınca yerinde kalır (şarkı dosyalarının bir kopyası uygulamanın yerel deposunda saklanır, orijinaller değişmez)
-- 8 mevsim teması, tam ekran oynatıcı
+- 8 mevsim teması + **Klipli** ve **Özel** tema, tam ekran oynatıcı
+- **Kenar panel rengi temaya göre değişir** (kırmızı, mavi, yeşil...)
+- **Her temada farklı yaprak/taç yaprağı modelleri:** sakura (çentikli), gül (geniş, yuvarlak), yeşil (tırtıklı, damarlı), sonbahar (akçaağaç, çınar, meşe...), mavi (çiçek + monstera/palmiye yaprakları)
+- **Özel tema:** kendi resmini ya da videonu arka plan yap, hazır arka planlardan seç, animasyon seç (gece fırtınası, yağmur, kar, yapraklar...) ve ana rengi kendin belirle; hepsi karıştırılabilir
+- **Klipli tema:** şarkıyla aynı adlı video otomatik eşleşir, şarkı değişince klip de değişir; kenar panel klibin renklerine uyar
+- Tam ekran oynatıcıda arka plan, kapağın / klibin yalnızca en yoğun 3 rengi arasında yavaşça geçiş yapar
 - **Temayla uyumlu mini video oynatıcı (iPod):** her temanın kendi kasası, tekerleği ve çıkartması var; ekran parıltısı ve ışığı müziğin ritmiyle atar
 - Klavye kısayolları, medya tuşları, yerel menü çubuğu (masaüstü), bildirimden denetim ve arka planda çalma (Android)
 - Erişilebilirlik: klavyeyle gezinme, ekran okuyucu adları, hareketi azaltma ve "ışık yanıp sönmesini azalt" ayarı
