@@ -235,7 +235,9 @@ html[data-theme="snow"] .fx-switch input:checked::after { background: #fff; }
   #mainApp[data-theme="snow"] .tabbar-item.active { color: #2f5d8a; }
 
   .topbar { height: auto; min-height: calc(56px + var(--sat)); padding: var(--sat) 8px 0 16px; }
-  .topbar h1 { font-size: 24px; }
+  .topbar h1 { min-width: 0; font-size: 22px; }
+  .topbar-actions { gap: 4px; }
+  .update-control { min-height: 34px; gap: 5px; padding: 0 8px; font-size: 11px; }
   .top-actions-compact { display: flex; }
   .content { padding: 12px 16px 24px; }
 

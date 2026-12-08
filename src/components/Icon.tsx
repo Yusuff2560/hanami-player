@@ -113,6 +113,13 @@ const PATHS = {
       <path d="m10.500 9.500 4 2.500-4 2.500v-5Z" fill="currentColor" />
     </>
   ),
+  refresh: (
+    <>
+      <path d="M20 7v5h-5" />
+      <path d="M4.8 9a7.5 7.5 0 0 1 12.7-2L20 12M4 17v-5h5" />
+      <path d="M19.2 15a7.5 7.5 0 0 1-12.7 2L4 12" />
+    </>
+  ),
   trash: <path d="M5 7h14M10 7V5h4v2m-7 0 .8 12h8.400L17 7M10.500 10.500v5.500M13.500 10.500v5.500" />
 } as const;
 

@@ -53,6 +53,14 @@
       "package.json"
     ],
     "asar": true,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Yusuff2560",
+        "repo": "hanami-player",
+        "releaseType": "release"
+      }
+    ],
     "win": {
       "icon": "build/icon.png",
       "target": [
@@ -81,5 +89,9 @@
     "portable": {
       "artifactName": "HANAMI-Portable-${version}.${ext}"
     }
+  },
+  "dependencies": {
+    "@capacitor/browser": "^8.0.5",
+    "electron-updater": "^6.8.11"
   }
 }

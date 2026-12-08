@@ -25,6 +25,7 @@ Dosyaların cihazından hiçbir yere yüklenmez; her şey tarayıcıda, masaüst
 - Klavye kısayolları, medya tuşları, yerel menü çubuğu (masaüstü), bildirimden denetim ve arka planda çalma (Android)
 - Erişilebilirlik: klavyeyle gezinme, ekran okuyucu adları, hareketi azaltma ve "ışık yanıp sönmesini azalt" ayarı
 - Telefon düzeni: alt sekme çubuğu, alt sayfalar (sheet), güvenli alanlar
+- Sağ üstten sürüm denetimi: Windows kurulumunda NSIS blockmap üzerinden değişen kurulum blokları indirilir; Android yeni APK sürümünü gösterir
 
 ## Geliştirme
 
@@ -71,6 +72,7 @@ Yapıldı:
 - [x] Android: cihazdaki müzikleri izinle kendiliğinden bulma (dosyalar kopyalanmaz), uygulamaya dönünce sessiz eşitleme
 - [x] Bildirimde ve kilit ekranında albüm kapağı (Android)
 - [x] Karıştır ve tekrar (tüm liste / tek şarkı / kapalı)
+- [x] Güncelleme denetimi: Windows kurulumunda diferansiyel indirme, Android'de yeni APK bağlantısı
 
 Sırada:
 
@@ -79,7 +81,6 @@ Sırada:
 
 **Android izni:** Uygulama yalnızca müzik dosyalarını okumak için `READ_MEDIA_AUDIO` (Android 12 ve öncesinde `READ_EXTERNAL_STORAGE`) izni ister. Dosyalar kopyalanmaz, hiçbir yere gönderilmez; yalnızca liste ve ayarlar cihazda saklanır.
 - [ ] Windows taşınabilir sürümünün antivirüs uyarısı (imza ile çözülmesi beklenir)
-- [ ] Otomatik güncelleme kontrolü
 
 Fikirler (henüz planlanmadı):
 
@@ -105,13 +106,21 @@ Every release needs the maintainer's manual approval before signing. Two-factor 
 
 ### Privacy policy
 
-This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+HANAMI müzik, video veya kişisel kitaplık bilgisini başka sistemlere göndermez. Yalnızca kullanıcı sağ üstten güncelleme denetimini başlatırsa en yeni sürüm bilgisini okumak için herkese açık GitHub Releases API'sine bağlanır.
 
-HANAMI plays files from your own device. Music and videos are never uploaded. Rhythm analysis runs locally on the bundled [Beat This!](https://github.com/CPJKU/beat_this) model, and fonts are bundled, so the app makes no network requests while running (the website only loads its own files from its host). Nothing is collected, tracked or sent to analytics services. Your library is stored only on your device: songs you add are copied into the app's local storage (IndexedDB) so they are still there after a restart, together with favorites, play history and rhythm-analysis results. Your original files are never modified or deleted. "Clear library" in the settings removes all of it.
+HANAMI plays files from your own device. Music and videos are never uploaded. Rhythm analysis runs locally on the bundled [Beat This!](https://github.com/CPJKU/beat_this) model, and fonts are bundled. Nothing is collected, tracked or sent to analytics services. Your library is stored only on your device: songs you add are copied into the app's local storage (IndexedDB) so they are still there after a restart, together with favorites, play history and rhythm-analysis results. Your original files are never modified or deleted. "Clear library" in the settings removes all of it. Only when you tap the update checker does HANAMI contact the public GitHub Releases API for version metadata; no personal information or files are sent.
 
 ### Installing and uninstalling
 
 The Windows installer (`HANAMI-Setup-*.exe`) adds a Start menu and desktop shortcut and registers an uninstaller under *Settings > Apps*. The portable build (`HANAMI-Portable-*.exe`) changes nothing on your system; delete the file to remove it.
+
+### Updates
+
+In the Windows **installer** build, choose **Sürümü denetle** in the top-right corner. If a newer release exists, HANAMI downloads the installer using electron-updater's NSIS blockmap differential mechanism, then offers to restart and install it. Your music library is stored separately and is kept. The portable build cannot self-update; it opens the release page instead.
+
+Android shows whether a newer APK is available and opens the official release page. Android does not support safely patching an installed APK from this app, so the complete signed APK must be downloaded and installation confirmed by Android. The update check sends no music, files, or personal information; it only reads public version metadata from GitHub.
+
+The existing v0.4.0 release predates the updater. Install the first release built with this feature manually once; later Windows installer releases can then update in-app.
 
 ### Antivirus and SmartScreen warnings
 

@@ -1,10 +1,13 @@
 // HANAMI masaüstü kabuğu (Electron). Arayüz, dist/ klasöründeki aynı web uygulamasıdır.
-const { app, BrowserWindow, Menu, protocol, net, shell, nativeTheme } = require('electron');
+const { app, BrowserWindow, Menu, protocol, net, shell, nativeTheme, ipcMain } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const DIST = path.join(__dirname, '..', 'dist');
 const DEV_URL = process.env.HANAMI_DEV_URL;
+let mainWindow = null;
+let autoUpdater = null;
+let updateIsDownloaded = false;
 
 // file:// altında modül worker'lar ve fetch kısıtlanır; bu yüzden uygulamayı özel bir şemadan sunuyoruz.
 protocol.registerSchemesAsPrivileged([
@@ -13,6 +16,56 @@ protocol.registerSchemesAsPrivileged([
 
 function send(win, action) {
   if (win && !win.isDestroyed()) win.webContents.send('hanami:menu', action);
+}
+
+function sendUpdate(update) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('hanami:update:event', update);
+}
+
+function initializeUpdater() {
+  ipcMain.handle('hanami:update:check', async () => {
+    if (!autoUpdater) return { mode: 'manual' };
+    try {
+      await autoUpdater.checkForUpdates();
+      return { mode: 'auto' };
+    } catch {
+      sendUpdate({ state: 'error' });
+      return { mode: 'auto', error: true };
+    }
+  });
+
+  ipcMain.handle('hanami:update:download', async () => {
+    if (!autoUpdater) throw new Error('Otomatik güncelleme kullanılamıyor.');
+    await autoUpdater.downloadUpdate();
+  });
+
+  ipcMain.on('hanami:update:install', () => {
+    if (autoUpdater && updateIsDownloaded) autoUpdater.quitAndInstall(false, true);
+  });
+
+  // electron-updater yalnızca Windows NSIS kurulumlarında otomatik ve diferansiyel güncelleme yapar.
+  // Portable exe'ler ve geliştirme derlemeleri sürüm sayfasına yönlendirilir.
+  if (!app.isPackaged || process.platform !== 'win32' || process.env.PORTABLE_EXECUTABLE_DIR) return;
+
+  try {
+    autoUpdater = require('electron-updater').autoUpdater;
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.allowPrerelease = false;
+    autoUpdater.disableWebInstaller = true;
+
+    autoUpdater.on('checking-for-update', () => sendUpdate({ state: 'checking' }));
+    autoUpdater.on('update-available', info => sendUpdate({ state: 'available', version: info.version }));
+    autoUpdater.on('update-not-available', info => sendUpdate({ state: 'current', version: info.version || app.getVersion() }));
+    autoUpdater.on('download-progress', progress => sendUpdate({ state: 'downloading', percent: progress.percent }));
+    autoUpdater.on('update-downloaded', info => {
+      updateIsDownloaded = true;
+      sendUpdate({ state: 'downloaded', version: info.version });
+    });
+    autoUpdater.on('error', () => sendUpdate({ state: 'error' }));
+  } catch {
+    autoUpdater = null;
+  }
 }
 
 function buildMenu(getWin) {
@@ -73,8 +126,6 @@ function buildMenu(getWin) {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-let mainWindow = null;
-
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -128,6 +179,7 @@ if (!gotLock) {
       if (!file.startsWith(DIST)) return new Response('Forbidden', { status: 403 });
       return net.fetch(pathToFileURL(file).toString());
     });
+    initializeUpdater();
     buildMenu(() => mainWindow);
     createWindow();
     app.on('activate', () => {

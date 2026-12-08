@@ -3,6 +3,7 @@ import { importDeviceMusic } from '../engine/android';
 import { isAndroidApp } from '../engine/deviceMusic';
 import { fmt, useStore, type Album, type Track } from '../store';
 import Icon from './Icon';
+import UpdateControl from './UpdateControl';
 
 export function Cover({ url, className }: { url: string | null; className?: string }) {
   return (
@@ -302,13 +303,16 @@ export default function Library({ onPickFiles }: { onPickFiles: () => void }) {
     <>
       <header className="topbar">
         <h1>{pageTitle}</h1>
-        <div className="top-actions-compact">
-          <button className="icon-btn" aria-label="Müzik ekle" onClick={onPickFiles}>
-            <Icon name="plus" size={22} />
-          </button>
-          <button className="icon-btn" aria-label="Ayarlar" onClick={() => setSettingsOpen(true)}>
-            <Icon name="settings" size={22} />
-          </button>
+        <div className="topbar-actions">
+          <UpdateControl />
+          <div className="top-actions-compact">
+            <button className="icon-btn" aria-label="Müzik ekle" onClick={onPickFiles}>
+              <Icon name="plus" size={22} />
+            </button>
+            <button className="icon-btn" aria-label="Ayarlar" onClick={() => setSettingsOpen(true)}>
+              <Icon name="settings" size={22} />
+            </button>
+          </div>
         </div>
       </header>
       <section className="content" id="mainContent">

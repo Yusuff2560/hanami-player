@@ -217,6 +217,10 @@ button { cursor: pointer; color: inherit; border: 0; }
 #mainApp[data-theme="snow"] .btn:not(.primary) { background:#e8eff6; color:#405a73; }
 #mainApp[data-theme="snow"] .modal, #mainApp[data-theme="snow"] .modal-content { background:#f8fbff; color:#34495e; }
 #mainApp[data-theme="snow"] input, #mainApp[data-theme="snow"] select { background:#fff; color:#34495e; border-color:#d3dfeb; }
+#mainApp[data-theme="snow"] .update-control { background:rgba(255,255,255,.76); color:#40566b; border-color:#d3dfeb; }
+#mainApp[data-theme="snow"] .update-control-current { color:#207448; border-color:#a3d4b6; }
+#mainApp[data-theme="snow"] .update-control-available, #mainApp[data-theme="snow"] .update-control-downloaded { color:#77552c; border-color:#e3c991; }
+#mainApp[data-theme="snow"] .update-control-error { color:#b3213b; border-color:#e7b7c0; }
 
 /* Main Container */
 .main {
@@ -249,6 +253,30 @@ button { cursor: pointer; color: inherit; border: 0; }
   align-items: center;
   gap: 10px;
 }
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.update-control {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255,255,255,.045);
+  color: var(--pale);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color .2s, border-color .2s, color .2s;
+}
+.update-control:hover:not(:disabled) { background: var(--accent-bg); border-color: var(--pink); }
+.update-control:disabled { cursor: wait; opacity: .78; }
+.update-control-current { color: #a9dfbd; border-color: rgba(122,204,151,.32); }
+.update-control-available, .update-control-downloaded { color: var(--pink); border-color: rgba(255,145,190,.44); }
+.update-control-error { color: #ff9cab; border-color: rgba(255,156,171,.4); }
+.update-control-checking svg, .update-control-downloading svg { animation: update-control-spin 1.2s linear infinite; }
+@keyframes update-control-spin { to { transform: rotate(360deg); } }
 .top-actions {
   display: flex;
   align-items: center;
